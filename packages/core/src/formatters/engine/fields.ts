@@ -107,6 +107,7 @@ export const FIELD_REGISTRY: Readonly<Record<string, readonly string[]>> = {
     'preloading',
     'idMatched',
     'duplicates',
+    'warnings',
   ],
   metadata: [
     'queryType',
