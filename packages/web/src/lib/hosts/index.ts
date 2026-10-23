@@ -10,6 +10,7 @@ import { nativeShellHost } from './native-shell';
 import { shellHost } from './shell';
 import type { MediaKey } from './shell/bridge';
 import { tizenHost } from './tizen';
+import { vidaaHost } from './vidaa';
 import { keepScreenOn } from './wake-lock';
 import { webosHost } from './webos';
 
@@ -141,6 +142,7 @@ export function currentHost(): Host {
     nativeShellHost() ??
     webosHost() ??
     tizenHost() ??
+    vidaaHost() ??
     browserHost
   );
 }
