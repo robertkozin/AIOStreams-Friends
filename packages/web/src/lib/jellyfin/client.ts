@@ -5,7 +5,9 @@ import { reached, unreachable } from './connection';
 
 // The apps are their own clients, on the device they run on.
 // eslint-disable-next-line lingui/no-unlocalized-strings -- how the server lists sign-ins
-const CLIENT_NAME = currentHost().app?.clientName ?? 'AIOStreams Web';
+const CLIENT_NAME =
+  currentHost().app?.clientName ??
+  (currentHost().name === 'vidaa' ? 'AIOStreams VIDAA' : 'AIOStreams Web');
 const CLIENT_VERSION = currentHost().app?.version ?? '1.0.0';
 const DEVICE_KEY = 'aiostreams-web-device';
 
@@ -113,7 +115,8 @@ function hints(device: string, purpose?: Purpose): Record<string, string> {
     // A header carries only Latin-1, which fetch enforces by throwing.
     'X-AIOStreams-Device': device.replace(/[^\x20-\x7e]/gu, encodeURIComponent),
   };
-  const system = host.app?.system || browserSystem();
+  const system =
+    host.app?.system || (host.name === 'vidaa' ? 'vidaa' : browserSystem());
   if (system) headers['X-AIOStreams-Platform'] = system;
   const network = (navigator as { connection?: { type?: string } }).connection
     ?.type;
