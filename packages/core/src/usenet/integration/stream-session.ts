@@ -322,7 +322,14 @@ export function warmUsenetStreamTarget(target: {
  */
 export async function openUsenetFile(decoded: UsenetStreamToken): Promise<{
   size: number;
-  open(start: number, end: number, signal: AbortSignal): Promise<Readable>;
+  /** The release's hash in the engine, as its library entry has it. */
+  hash: string;
+  open(
+    start: number,
+    end: number,
+    signal: AbortSignal,
+    opts?: { background?: boolean }
+  ): Promise<Readable>;
 }> {
   const engine = await usenetEngine();
   if (!engine) throw noEngine();
@@ -337,10 +344,11 @@ export async function openUsenetFile(decoded: UsenetStreamToken): Promise<{
   const size = Number(res.headers['content-length'] ?? 0);
   return {
     size,
-    open: async (start, end, signal) => {
+    hash,
+    open: async (start, end, signal, opts) => {
       const range = await engine.file(hash, selector, {
         range: `bytes=${start}-${end - 1}`,
-        background: true,
+        background: opts?.background ?? true,
         signal,
       });
       if (range.statusCode >= 400) throw await failure(range);

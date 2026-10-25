@@ -12,6 +12,7 @@
   "description": "Combine all your streams into one addon and display them with consistent formatting, sorting, and filtering.",
   "dependencies": {
     "@aiostreams/fsmux": "^0.3.1",
+    "@aiostreams/mkv-remuxer": "workspace:*",
     "@aiostreams/release-parser": "^1.0.1",
     "@torbox/torbox-api": "github:viren070/torbox-sdk-js#dist",
     "bcrypt": "^6.0.0",
