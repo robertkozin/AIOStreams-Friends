@@ -364,6 +364,12 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  packages/mkv-remuxer:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.5
+
   packages/server:
     dependencies:
       '@aiostreams/core':
