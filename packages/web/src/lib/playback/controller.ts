@@ -182,6 +182,8 @@ export interface PlayerController {
   togglePictureInPicture?: () => void;
   setPictureInPicture?: (open: boolean) => void;
   setFrame?: (frame: VideoFrame | null) => void;
+  /** Present while there's a device to cast to; `prompt` asks which. */
+  cast?: { prompt(): void };
   /** The file's chapters, where the player reads them. */
   chapters?: Chapter[];
   stats?: PlayerStats;
@@ -223,6 +225,8 @@ export interface PlayerOptions {
   item: BaseItemDto;
   source: SourceInfo;
   url: string;
+  /** The server's HLS remux of `url`, which an engine may play instead. */
+  hlsUrl?: string;
   headers?: Record<string, string>;
   startMs: number;
   onEnded(): void;
