@@ -23,6 +23,7 @@ import {
   mediaInfoApi,
   communityApi,
   reportsApi,
+  hlsApi,
 } from './routes/api/index.js';
 import {
   configure,
@@ -166,6 +167,7 @@ apiRouter.use('/auth', authApi);
 apiRouter.use('/dashboard', dashboardApi);
 apiRouter.use('/usenet', usenetApi);
 apiRouter.use('/engine', engineApi);
+apiRouter.use('/hls', hlsApi);
 apiRouter.use('/jellyfin', jellyfinApi);
 apiRouter.use('/sabnzbd', sabnzbdRouter);
 apiRouter.use('/qbittorrent', qbittorrentRouter);
