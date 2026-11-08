@@ -86,6 +86,7 @@ export {
   testXtreamLogin,
   M3uAddon,
   M3uError,
+  NzbgeekAddon,
   refreshLibraryCacheForService,
   testNabEndpoint,
   type NabNamespaceId,

@@ -62,6 +62,7 @@ import {
   seadex,
   easynews,
   library,
+  nzbgeek,
 } from './routes/builtins/index.js';
 import {
   ipMiddleware,
@@ -250,6 +251,7 @@ builtinsRouter.use('/easynews', easynews);
 builtinsRouter.use('/library', library);
 builtinsRouter.use('/xtream', xtream);
 builtinsRouter.use('/m3u', m3u);
+builtinsRouter.use('/nzbgeek', nzbgeek);
 app.use('/builtins', builtinsRouter);
 
 app.use('/blocklist', publicBlocklistRouter);
