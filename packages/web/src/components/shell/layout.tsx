@@ -449,7 +449,7 @@ export function WebLayout() {
           />
         ) : (
           <PlayerPage
-            key={playbackKey(playback)}
+            key={`${playbackKey(playback)}|${playback.restart ?? 0}`}
             itemId={playback.itemId}
             sourceId={playback.sourceId}
             startMs={playback.startMs}
