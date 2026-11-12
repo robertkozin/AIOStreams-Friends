@@ -27,6 +27,8 @@ export interface LinkPlayback {
 export type Playing = (Playback | LinkPlayback) & {
   mini: boolean;
   docked?: boolean;
+  /** Counts restarts, each a new player for the same title. */
+  restart?: number;
 };
 
 let current: Playing | null = null;
@@ -147,6 +149,12 @@ export function expandPlayback(): void {
 export function listVersionsFromPlayer(path: string): void {
   if (onPlayerPage()) navigate(path, { replace: true });
   else closePlayback();
+}
+
+/** The same title again from `startMs`, in a new player that takes the settings as they are now. */
+export function restartPlayback(startMs: number): void {
+  if (current)
+    set({ ...current, startMs, restart: (current.restart ?? 0) + 1 });
 }
 
 /** Plays in the page's preview; the title already there opens full screen. */
