@@ -35,6 +35,7 @@ const SEEK_DRIFT_FIXED_MS = 1_000;
 /** Behind by less than this at a pause, a member plays on to it. */
 const CATCH_UP_MS = 3_000;
 const DEFAULT_LEAD_MS = 250;
+const MAX_LEAD_MS = 3_000;
 /** How long a pause or play this side made stays its own, not the user's. */
 const OWN_CHANGE_MS = 1_500;
 
@@ -49,8 +50,9 @@ export class Follower {
   private rate = 1;
   private settleUntil = 0;
   private lastSeekAt = -Infinity;
-  private seekStartedAt: number | null = null;
   private seekLead = DEFAULT_LEAD_MS;
+  /** A seek that led the timeline, whose landing is still to be measured. */
+  private landing = false;
   private scheduled: ReturnType<typeof setTimeout>[] = [];
   private bufferTimer: ReturnType<typeof setTimeout> | undefined;
   private reported: 'none' | 'buffer' | 'ready' = 'none';
@@ -129,15 +131,17 @@ export class Follower {
     this.speed(rate);
   }
 
-  private seekTo(positionMs: number): void {
+  /** `lead` seeks ahead of the timeline by how long seeks have taken to land. */
+  private seekTo(positionMs: number, lead = false): void {
     const now = performance.now();
+    const target = Math.max(positionMs + (lead ? this.seekLead : 0), 0);
     this.offSince = null;
     this.setRate(1);
-    this.player().seek(Math.max(positionMs, 0));
-    this.restart(Math.max(positionMs, 0), now);
+    this.player().seek(target);
+    this.restart(target, now);
     this.settleUntil = now + SETTLE_MS;
     this.lastSeekAt = now;
-    this.seekStartedAt = now;
+    this.landing = lead;
   }
 
   private seekIfOff(positionMs: number): void {
@@ -180,7 +184,7 @@ export class Follower {
         } else {
           const late = command.positionMs - delay;
           if (Math.abs(this.position() - late) > ACCURATE_MS)
-            this.seekTo(late + this.seekLead);
+            this.seekTo(late, true);
           this.setPaused(false);
         }
         return;
@@ -219,12 +223,6 @@ export class Follower {
       (state.paused !== previous.paused || state.waiting !== previous.waiting)
     )
       this.restart(this.player().playhead.positionMs, now);
-    if (this.seekStartedAt !== null && previous?.waiting && !state.waiting) {
-      const took = now - this.seekStartedAt;
-      if (took < 3_000)
-        this.seekLead = Math.round(this.seekLead * 0.7 + took * 0.3);
-      this.seekStartedAt = null;
-    }
     const timeline = this.timeline;
     if (state.waiting && !previous?.waiting && timeline?.playing) {
       clearTimeout(this.bufferTimer);
@@ -279,14 +277,23 @@ export class Follower {
       return;
     }
     if (now < this.settleUntil) return;
+    // Until the relay's clock is known, the timeline can't be placed; a reconnect resets it.
+    if (!party.clock()?.synced) return;
     const expected = this.expected(timeline);
     const drift = this.position() - expected;
+    // Where a leading seek landed corrects the lead: a seek inside what is buffered
+    // lands at once, one that loads takes a while, and a lead too long only overshoots.
+    if (this.landing) {
+      this.landing = false;
+      this.seekLead = Math.round(
+        Math.min(Math.max(this.seekLead - drift / 2, 0), MAX_LEAD_MS)
+      );
+    }
     party.offset(-drift);
     const nudges =
       !!this.speed && settings.party.speedSync.read() && !state.passthrough;
     if (Math.abs(drift) > (nudges ? SEEK_DRIFT_MS : SEEK_DRIFT_FIXED_MS)) {
-      if (now - this.lastSeekAt > SEEK_COOLDOWN_MS)
-        this.seekTo(expected + this.seekLead);
+      if (now - this.lastSeekAt > SEEK_COOLDOWN_MS) this.seekTo(expected, true);
       return;
     }
     if (!nudges) return this.setRate(1);
