@@ -24,6 +24,7 @@ import {
   FeatureControl,
   testQbittorrent,
 } from '@aiostreams/core';
+import { etherPlayback } from '../../utils/ether.js';
 import { z, ZodError } from 'zod';
 import {
   StaticFiles,
@@ -319,7 +320,9 @@ router.get(
     '/playback/:encryptedStoreAuth/:fileInfo/:metadataId/:filename',
   ],
   async (req: Request<PlaybackParams>, res: Response, next: NextFunction) => {
+    const ether = etherPlayback(req, res);
     try {
+      if (await ether?.replay()) return;
       const outcome = await resolvePlaybackChain({
         ...req.params,
         clientIp: req.userIp,
@@ -329,6 +332,14 @@ router.get(
             ? 'jellyfin'
             : 'stremio',
       });
+      if (ether && !('url' in outcome)) {
+        ether.fail(
+          'badRequest' in outcome
+            ? 'BAD_REQUEST'
+            : outcome.staticFile.replace(/\.mp4$/, '')
+        );
+        return;
+      }
       if ('badRequest' in outcome) {
         next(
           new APIError(
@@ -346,8 +357,12 @@ router.get(
       res.setHeader('Cache-Control', 'no-store');
       res.redirect(307, outcome.url);
       outcome.played();
+      void ether?.remember(outcome.url, outcome.failedOver);
     } catch (error: any) {
-      if (error instanceof APIError || error instanceof ZodError) {
+      if (ether) {
+        logger.error({ err: error }, 'playback for Ether failed');
+        ether.fail(error instanceof APIError ? error.code : undefined);
+      } else if (error instanceof APIError || error instanceof ZodError) {
         next(error);
       } else {
         logger.error(

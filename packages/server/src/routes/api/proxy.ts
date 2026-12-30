@@ -26,6 +26,7 @@ import {
   PLAYBACK_PATH_PREFIX,
   withPlayPath,
   onProxiedPlay,
+  isEtherUserAgent,
 } from '@aiostreams/core';
 import { z } from 'zod';
 import { request, Dispatcher } from 'undici';
@@ -34,6 +35,7 @@ import { Transform } from 'stream';
 import { requireAdmin } from '../../middlewares/auth.js';
 import { corsMiddleware } from '../../middlewares/cors.js';
 import { StaticFiles } from '../../utils/static-errors.js';
+import { sendEtherFailure } from '../../utils/ether.js';
 
 const logger = createLogger('server');
 const router: Router = Router();
@@ -398,6 +400,13 @@ router.all(
             clientIp,
             reason: session.verdict.reason,
           });
+          if (isEtherUserAgent(req.get('user-agent'))) {
+            sendEtherFailure(res, 'TOO_MANY_ACTIVE_CONNECTIONS', {
+              route: 'proxy',
+              target: req.params.encryptedAuthAndData,
+            });
+            return;
+          }
           res
             .status(302)
             .redirect(`/static/${StaticFiles.CONTENT_PROXY_LIMIT_REACHED}`);

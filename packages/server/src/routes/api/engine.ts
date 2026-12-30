@@ -7,6 +7,7 @@ import {
   handOffQbittorrentStream,
   handOffTorrentStream,
   handOffUsenetStream,
+  isEtherUserAgent,
   openEngineArchive,
   openNativeUsenetStream,
   openQbittorrentStream,
@@ -17,6 +18,7 @@ import { mapDebridErrorToStaticFile } from '../../utils/static-errors.js';
 import { serveRangeStream } from '../../utils/range-stream.js';
 import { headerPairs } from '../../utils/handoff.js';
 import { corsMiddleware } from '../../middlewares/cors.js';
+import { sendEtherFailure } from '../../utils/ether.js';
 
 const logger = createLogger('server:engine');
 const router: Router = Router();
@@ -29,9 +31,19 @@ function disposition(req: Request): Disposition {
   return req.query.download !== undefined ? 'attachment' : 'inline';
 }
 
-/** A download has no player to show the error video. */
-function failed(res: Response, err: DebridError, as: Disposition): void {
-  if (as === 'attachment') {
+/** A download has no player to show the error video, and Ether can't use one. */
+function failed(
+  req: Request,
+  res: Response,
+  err: DebridError,
+  as: Disposition
+): void {
+  if (isEtherUserAgent(req.get('user-agent'))) {
+    sendEtherFailure(res, err.code, {
+      route: 'engine',
+      target: req.params.token as string | undefined,
+    });
+  } else if (as === 'attachment') {
     res
       .status(err.statusCode || 502)
       .json({ success: false, detail: err.message });
@@ -139,7 +151,7 @@ export async function serveEngineStream(
   } catch (err) {
     if (err instanceof DebridError) {
       logger.warn({ err }, 'engine stream failed before any bytes were sent');
-      return failed(res, err, disposition(req));
+      return failed(req, res, err, disposition(req));
     }
     next(err);
   }
@@ -174,7 +186,7 @@ router.get(
     } catch (err) {
       if (err instanceof DebridError) {
         logger.warn({ err }, 'archive failed before any bytes were sent');
-        return failed(res, err, as);
+        return failed(req, res, err, as);
       }
       next(err);
     }

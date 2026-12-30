@@ -8,6 +8,7 @@ import {
   Cache,
   IdParser,
 } from '@aiostreams/core';
+import { etherStreams } from '../../utils/ether.js';
 import { trackResource } from '../../middlewares/analytics.js';
 
 const router: Router = Router();
@@ -57,7 +58,9 @@ router.get(
 
       const disableAutoplay = await aiostreams.shouldStopAutoPlay(type, id);
 
-      const response = await aiostreams.getStreams(id, type);
+      const ether = etherStreams(req, aiostreams, type, id);
+      let response = await aiostreams.getStreams(id, type);
+      if (ether) response = await ether.after(response);
       const streamContext = aiostreams.getStreamContext();
 
       if (!streamContext) {

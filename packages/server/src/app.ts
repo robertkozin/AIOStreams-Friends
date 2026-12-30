@@ -39,6 +39,7 @@ import {
 } from './routes/chilllink/index.js';
 import seanimeExtensionsRouter from './routes/seanime/extensions.js';
 import sabnzbdRouter from './routes/api/sabnzbd.js';
+import etherSubtitles from './routes/stremio/ether-subtitles.js';
 import qbittorrentRouter from './routes/api/qbittorrent.js';
 import publicBlocklistRouter from './routes/blocklist.js';
 import webdavRouter from './routes/webdav.js';
@@ -202,6 +203,8 @@ stremioAuthRouter.use('/stream', stream);
 stremioAuthRouter.use('/configure', requireSessionIfAuthRequired, configure);
 stremioAuthRouter.use('/meta', meta);
 stremioAuthRouter.use('/catalog', catalog);
+// Not under /subtitles, whose rate limit Ether's sidecar fetches would trip.
+stremioAuthRouter.use('/ether/subtitles', etherSubtitles);
 stremioAuthRouter.use('/subtitles', subtitle);
 stremioAuthRouter.use('/addon_catalog', addonCatalog);
 
