@@ -13,6 +13,20 @@ import { bodyField, qs } from './context.js';
 interface ProfileEntry {
   Type?: string;
   Container?: string;
+  Protocol?: string;
+}
+
+/** AIOStreams' own apps, whose players take the remux before the file. */
+export function isOwnClient(name: string | undefined): boolean {
+  return /^AIOStreams\b/i.test(name ?? '');
+}
+
+/** Whether the profile says the client plays a video transcode over HLS. */
+function takesHls(profile: DeviceProfile | undefined): boolean {
+  return (entries(profile, 'TranscodingProfiles') ?? []).some(
+    (p) =>
+      (!p.Type || p.Type === 'Video') && p.Protocol?.toLowerCase() === 'hls'
+  );
 }
 
 const entries = (profile: DeviceProfile | undefined, key: string) =>
@@ -65,10 +79,13 @@ export function hlsAudioPlace(
 
 /**
  * Gives a native usenet MKV, WebM, MP4 or MOV version the HLS remux as its
- * transcoding URL, and a client whose profile can't direct play the container
- * is sent to it. Every audio track is in the playlist; the one the client
- * picked (or the version's default, where its tracks are known) is the one it
- * starts with.
+ * transcoding URL: always for AIOStreams' own apps, and for any other client
+ * only as Jellyfin would offer a transcode, when its profile takes HLS and
+ * can't direct play the container. Clients such as Streamyfin play any
+ * transcoding URL they are given, so offering one to a player that reads the
+ * file costs it downloads and its own audio switching. Every audio track is in
+ * the playlist; the one the client picked (or the version's default, where its
+ * tracks are known) is the one it starts with.
  */
 export function offerHls(
   source: JellyfinMediaSource,
@@ -79,11 +96,15 @@ export function offerHls(
     playSessionId: string;
     token?: string;
     profile?: DeviceProfile;
+    clientName?: string;
   }
 ): void {
   if (record.live || record.notice) return;
   const names = HLS_CONTAINERS[record.container];
   if (!names || !isUsenetHlsCandidate(record.url)) return;
+  const direct = directPlays(opts.profile, names);
+  if (!isOwnClient(opts.clientName) && (direct || !takesHls(opts.profile)))
+    return;
   const query = new URLSearchParams({
     MediaSourceId: record.msid,
     PlaySessionId: opts.playSessionId,
@@ -105,7 +126,7 @@ export function offerHls(
   source.TranscodingUrl = `/videos/${opts.itemId}/${playlistName(record.filename)}?${query}`;
   source.TranscodingSubProtocol = 'hls';
   source.TranscodingContainer = 'mp4';
-  if (!directPlays(opts.profile, names)) source.SupportsDirectPlay = false;
+  if (!direct) source.SupportsDirectPlay = false;
 }
 
 /**

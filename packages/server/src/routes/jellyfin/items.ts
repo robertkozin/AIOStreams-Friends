@@ -1025,6 +1025,7 @@ export function mediaSourcesFrom(
       playSessionId: memo.psid,
       token,
       profile: opts.profile,
+      clientName: ctx.client.name,
     });
     return onlyFields(source, opts.fields);
   });
