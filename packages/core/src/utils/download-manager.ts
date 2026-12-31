@@ -1,4 +1,5 @@
 import { DiskBackedCache } from './disk-backed-cache.js';
+import { limitGrab } from './grab-limit.js';
 import { getCacheFolder } from './general.js';
 import { makeRequest, makeUrlLogSafe } from './http/index.js';
 import { config as appConfig } from '../config/index.js';
@@ -144,9 +145,11 @@ class DownloadManager {
       // Default user-agent; a `[nzb_grabs]` (or per-host) override in
       // REQUEST_HEADER_OVERRIDES takes priority inside makeRequest.
       const userAgent = appConfig.http.defaultUserAgent;
-      grab = this.download(url, { ...opts, userAgent }).finally(() =>
-        this.grabs.delete(url)
-      );
+      grab = limitGrab(
+        url,
+        () => this.download(url, { ...opts, userAgent }),
+        opts.signal
+      ).finally(() => this.grabs.delete(url));
       this.grabs.set(url, grab);
     }
     return grab;
