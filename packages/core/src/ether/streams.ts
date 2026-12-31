@@ -31,17 +31,29 @@ const SUBTITLE_FLOOR_MS = 4_000;
  * Whether a stream's size is the size of the file it plays. Ether takes an
  * answer under half the advertised size for a file still preparing and waits
  * on it, so a pack's NZB size on one episode would stall playback. A file
- * index of -1 means the size is the whole NZB's or torrent's; our own links
- * with no index at all (whole library items) are the same. Proxying hides
- * whose link it was, so a proxied stream needs an index too: dropping a size
- * only costs Ether's display, never a play.
+ * index of -1 means the size is the whole NZB's or torrent's, and our own
+ * links with no index at all (whole library items) are the same; proxying
+ * hides whose link it was, so a proxied stream counts as ours. That whole
+ * size is still the file's when the release is one file: a parsed movie or
+ * episode that isn't a season pack. Dropping a size only costs Ether's
+ * display, never a play.
  */
 export function hasKnownFileSize(
-  stream: Pick<ParsedStream, 'url' | 'torrent' | 'proxied'>
+  stream: Pick<ParsedStream, 'url' | 'torrent' | 'proxied' | 'parsedFile'>
 ): boolean {
   const idx = stream.torrent?.fileIdx;
-  if (typeof idx === 'number') return idx >= 0;
-  return !stream.proxied && !stream.url?.includes(PLAYBACK_PATH_PREFIX);
+  if (typeof idx === 'number' && idx >= 0) return true;
+  const ours =
+    typeof idx === 'number' ||
+    stream.proxied ||
+    !!stream.url?.includes(PLAYBACK_PATH_PREFIX);
+  return !ours || isSingleFileRelease(stream.parsedFile);
+}
+
+function isSingleFileRelease(parsed: ParsedStream['parsedFile']): boolean {
+  if (!parsed?.title || parsed.seasonPack) return false;
+  // A season with no episode is a pack even when the parser didn't mark it.
+  return !parsed.seasons?.length || !!parsed.episodes?.length;
 }
 
 export interface EtherSubtitleSet {
@@ -54,7 +66,13 @@ export interface EtherSubtitleSet {
 export function streamSubtitleExtras(
   stream: Pick<
     ParsedStream,
-    'url' | 'torrent' | 'proxied' | 'filename' | 'size' | 'videoHash'
+    | 'url'
+    | 'torrent'
+    | 'proxied'
+    | 'parsedFile'
+    | 'filename'
+    | 'size'
+    | 'videoHash'
   >
 ): SubtitleExtras {
   return {

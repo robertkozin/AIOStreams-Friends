@@ -95,6 +95,25 @@ test('drops the size of a playback link whose file is not known', () => {
     true
   );
 
+  // A whole-release size is the file's when the release is one file.
+  const parsed = (p: object) =>
+    ({ parsedFile: { title: 'Show', ...p } }) as Partial<ParsedStream>;
+  const episode = parsed({ seasons: [2], episodes: [5] });
+  assert.equal(hasKnownFileSize(stream(episode)), true);
+  assert.equal(
+    hasKnownFileSize(stream({ ...episode, torrent: { fileIdx: -1 } })),
+    true
+  );
+  assert.equal(hasKnownFileSize(stream({ ...episode, proxied: true })), true);
+  assert.equal(hasKnownFileSize(stream(parsed({}))), true, 'a movie');
+  assert.equal(hasKnownFileSize(stream(parsed({ seasons: [2] }))), false);
+  assert.equal(
+    hasKnownFileSize(
+      stream(parsed({ seasons: [2], episodes: [1, 2], seasonPack: true }))
+    ),
+    false
+  );
+
   const pack = stream({ torrent: { fileIdx: -1 } });
   const file = stream({ torrent: { fileIdx: 2 }, size: 2e9 });
   const [a, b] = prepareEtherStreams([pack, file]);
