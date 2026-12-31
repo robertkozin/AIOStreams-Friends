@@ -505,6 +505,11 @@ function videoStream(
     VideoRangeType: rangeType,
     DvProfile: pf?.dvProfile,
     DvBlSignalCompatibilityId: pf?.dvCompatibilityId,
+    // What Jellyfin reads from a Dolby Vision file, and clients look for.
+    ...(rangeType.startsWith('DOVI') && {
+      DvVersionMajor: 1,
+      DvVersionMinor: 0,
+    }),
     BitDepth: tenBit ? 10 : 8,
     BitRate: bitrate,
     DisplayTitle:
