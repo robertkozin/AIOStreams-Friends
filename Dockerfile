@@ -49,6 +49,9 @@ COPY packages/web ./packages/web
 COPY packages/mkv-remuxer ./packages/mkv-remuxer
 COPY scripts ./scripts
 COPY resources ./resources
+# Fork: fills in metadata.json when no CI made one (GIT_COMMIT is optional).
+ARG GIT_COMMIT
+RUN GIT_COMMIT="$GIT_COMMIT" node scripts/forkMetadata.cjs
 
 
 # Build the project.
