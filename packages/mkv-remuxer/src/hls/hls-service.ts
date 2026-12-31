@@ -288,6 +288,10 @@ function createService(deps: HlsServiceDeps): HlsService {
     warm: (sourceId, fileId) => warmUp(sourceId, fileId),
     logger: deps.logger,
   });
+  // Files whose keep-warm render failed. While the source fails, every
+  // prefetch fails the same way: they stop, with one warning, until a segment
+  // the player asked for renders again.
+  const coldAssets = new WeakSet<Asset>();
 
   const master = async (
     sourceId: string,
@@ -440,7 +444,11 @@ function createService(deps: HlsServiceDeps): HlsService {
 
       // Keep the source warm by quietly prefetching the next segment
       // Dropped after keepWarmS unless is promoted (requested)
-      if (deps.keepWarm && n < asset.segmentCount - 1) {
+      if (
+        deps.keepWarm &&
+        !coldAssets.has(asset) &&
+        n < asset.segmentCount - 1
+      ) {
         for (
           let i = n + 1;
           i < Math.min(n + 1 + deps.warmSegments, asset.segmentCount);
@@ -449,8 +457,10 @@ function createService(deps: HlsServiceDeps): HlsService {
           asset
             .ensureSegment(rendition, i, Priority.Background, signal, true)
             .catch((err) => {
-              if (!(err instanceof AbandonedError)) {
-                deps.logger.warn('Keep-warm render failed', {
+              if (!(err instanceof AbandonedError) && !coldAssets.has(asset)) {
+                coldAssets.add(asset);
+                deps.logger.warn('Keep-warm render failed; paused for this file', {
+                  sourceId,
                   rendition: renditionPath(rendition),
                   n: i,
                   error: errorMessage(err),
@@ -461,6 +471,7 @@ function createService(deps: HlsServiceDeps): HlsService {
       }
 
       await mainSegment;
+      coldAssets.delete(asset);
     }
 
     return {
