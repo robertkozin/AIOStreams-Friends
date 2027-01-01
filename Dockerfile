@@ -166,7 +166,7 @@ FROM debian:12-slim AS ffprobe
 ARG FFMPEG_VERSION=8.1.3
 ARG FFMPEG_SHA256=7138d28c96d9d3e3af4ee3d8cad72741f8ffb40da90c1112235dea3ecd3178a3
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates curl xz-utils gcc libc6-dev make zlib1g-dev \
+  && apt-get install -y --no-install-recommends ca-certificates curl xz-utils gcc libc6-dev make nasm zlib1g-dev \
   && rm -rf /var/lib/apt/lists/* \
   && rm /usr/lib/*/libz.so
 WORKDIR /src
@@ -177,7 +177,7 @@ RUN curl -fsSL -o ffmpeg.tar.xz "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VER
     --disable-everything --disable-autodetect --disable-doc --disable-debug \
     --disable-programs --enable-ffprobe --enable-ffmpeg \
     --disable-swscale \
-    --disable-x86asm --enable-zlib \
+    --enable-zlib \
     --enable-protocol=file,http,tcp,pipe \
     --enable-indev=lavfi \
     --enable-muxer=mp4,wav,webvtt \
