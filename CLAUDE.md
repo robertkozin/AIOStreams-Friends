@@ -117,7 +117,7 @@ A fork that regularly merges upstream AIOStreams. Kept in this one section so me
 
 ### MCP endpoint (debugging agents)
 
-- `/mcp` (`packages/server/src/mcp/`, fork-owned) is a stateless Streamable HTTP MCP server, off unless `MCP_TOKEN` is set (bearer auth). `MCP_CONFIG_UUID` / `MCP_CONFIG_PASSWORD` name the config the tools default to; `MCP_READ_ONLY=true` leaves out the tools that change things. They're read from `process.env`, not upstream's config schema.
+- `/mcp` (`packages/server/src/mcp/`, fork-owned) is a stateless Streamable HTTP MCP server, off unless `MCP_TOKEN` is set (bearer auth). `MCP_CONFIG_UUID` / `MCP_CONFIG_PASSWORD` name the config the tools default to (else `JELLYFIN_ROOT_CONFIGURATION`'s); `MCP_READ_ONLY=true` leaves out the tools that change things. They're read from `process.env`, not upstream's config schema.
 - `streams_explain` and the tools built on it record each stream's fate through `packages/core/src/debug/pipeline-trace.ts`: an AsyncLocalStorage trace fed by one-line `trace*` hooks in the fetcher, filterer, deduplicator and `processStreams`, which do nothing outside a traced run. When upstream moves or adds a pipeline stage, keep its hook.
 
 ### Local testing

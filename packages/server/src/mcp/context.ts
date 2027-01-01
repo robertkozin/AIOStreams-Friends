@@ -1,6 +1,7 @@
 import {
   AIOStreams,
   createFormatter,
+  decryptString,
   encryptString,
   getConfigAccessKey,
   getSimpleTextHash,
@@ -44,15 +45,34 @@ export interface Credentials {
   password?: string;
 }
 
+/**
+ * The default config: MCP_CONFIG_UUID and MCP_CONFIG_PASSWORD, else the one
+ * JELLYFIN_ROOT_CONFIGURATION (`uuid:encryptedPassword`) names.
+ */
+function defaultCredentials(): { uuid?: string; password?: string } {
+  if (mcpSettings.uuid || mcpSettings.password) {
+    return { uuid: mcpSettings.uuid, password: mcpSettings.password };
+  }
+  const root = process.env.JELLYFIN_ROOT_CONFIGURATION?.trim() ?? '';
+  const at = root.indexOf(':');
+  if (at <= 0) return {};
+  const decrypted = decryptString(root.slice(at + 1));
+  return {
+    uuid: root.slice(0, at),
+    password: decrypted.success ? (decrypted.data ?? undefined) : undefined,
+  };
+}
+
 export function credentials(c: Credentials = {}): {
   uuid: string;
   password: string;
 } {
-  const uuid = c.uuid ?? mcpSettings.uuid;
-  const password = c.password ?? mcpSettings.password;
+  const fallback = defaultCredentials();
+  const uuid = c.uuid ?? fallback.uuid;
+  const password = c.password ?? fallback.password;
   if (!uuid || !password) {
     throw new Error(
-      'No config: set MCP_CONFIG_UUID and MCP_CONFIG_PASSWORD, or pass uuid and password'
+      'No config: set MCP_CONFIG_UUID and MCP_CONFIG_PASSWORD (or JELLYFIN_ROOT_CONFIGURATION), or pass uuid and password'
     );
   }
   return { uuid, password };
