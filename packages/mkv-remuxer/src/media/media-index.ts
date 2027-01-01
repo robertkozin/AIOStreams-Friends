@@ -9,7 +9,7 @@ import type { Mp4Index } from './mp4-index.js';
 
 // Bump when the index shape changes. A cached index of another version is
 // rebuilt from the file rather than read.
-export const MEDIA_INDEX_VERSION = 9;
+export const MEDIA_INDEX_VERSION = 10;
 
 /**
  * ts is a Matroska tick, cluster an absolute file offset, rel the block's

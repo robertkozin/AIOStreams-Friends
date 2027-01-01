@@ -18,7 +18,9 @@ import {
   aacSampleRate,
   dolbyVisionMode,
   packetSamples,
+  servedChannels,
   silenceSizes,
+  stereoDownmix,
   type AudioRendition,
   type Rendition,
   type SubtitleRendition,
@@ -349,7 +351,22 @@ export function createRemuxer(options: RemuxerOptions) {
 
   // The probe is shared by every segment of the track, so no single caller's
   // signal stops it. Each caller still holds its own lease while it waits.
-  const aacLayout = (target: RemuxTarget): Promise<AacLayout> => {
+  const aacLayout = async (target: RemuxTarget): Promise<AacLayout> => {
+    const bed = await bedLayout(target);
+    if (
+      servedChannels(target.rendition.track) >=
+      aacChannels(target.rendition.track)
+    ) {
+      return bed;
+    }
+
+    return {
+      layout: 'stereo',
+      filter: `${bed.filter},${stereoDownmix(bed.layout)}`,
+    };
+  };
+
+  const bedLayout = (target: RemuxTarget): Promise<AacLayout> => {
     const { index, rendition } = target;
     const fold = aacFold(rendition.track);
     if (fold) {
@@ -1277,7 +1294,7 @@ function aacOutput(
       '-aac_coder',
       coder,
       '-b:a',
-      aacBitrate(aacChannels(rendition.track)),
+      aacBitrate(servedChannels(rendition.track)),
     ],
   };
 }

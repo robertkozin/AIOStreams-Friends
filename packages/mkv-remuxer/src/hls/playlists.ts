@@ -1,9 +1,9 @@
 import {
-  aacChannels,
   aacSampleRate,
   bcp47,
   codecString,
   dolbyVisionMode,
+  servedChannels,
   supplementalCodecString,
   type AudioRendition,
   type Rendition,
@@ -119,7 +119,7 @@ export function masterPlaylist(
   const namesMap = new Map<string, number>();
   for (const [at, audio] of renditions.audio.entries()) {
     const channels = audio.transcode
-      ? aacChannels(audio.track)
+      ? servedChannels(audio.track)
       : (audio.track.channels ?? 2);
     lines.push(
       `#EXT-X-MEDIA:${attributes({

@@ -137,8 +137,9 @@ describe.skipIf(!hasFfmpeg)('HLS remux of a generated file', () => {
   });
 
   test.each([
-    [2, 'aac', 6],
-    [3, 'aac', 6],
+    // 5.1 sources are mixed down to stereo.
+    [2, 'aac', 2],
+    [3, 'aac', 2],
     [4, 'aac', 2],
     [5, 'mp3', 2],
     [6, 'opus', 2],

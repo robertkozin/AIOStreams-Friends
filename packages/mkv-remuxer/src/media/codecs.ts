@@ -37,8 +37,9 @@ const VIDEO_CODECS: Record<string, VideoCodec> = {
   V_VP9: 'vp9',
 };
 
-// Copied into fMP4 untouched, and playable in Chrome and Firefox. A_AAC is a
-// prefix match because its profile suffixes vary; the rest must match exactly.
+// Copied into fMP4 untouched, and playable in Chrome and Firefox, when mono or
+// stereo. A_AAC is a prefix match because its profile suffixes vary; the rest
+// must match exactly.
 const PLAYABLE_AUDIO = /^(A_AAC|A_OPUS$|A_FLAC$)/u;
 // Copied too. Any other audio (AC-3, E-AC-3, DTS, TrueHD, PCM…) is always
 // served as AAC: one audio group in file order, which every client plays.
@@ -254,21 +255,74 @@ export function aacSampleRate(track: MediaTrack): number {
   return nearest;
 }
 
+// Fork: Jellyfin's AC-4 stereo downmix (DownMixAlgorithmsHelper.cs), keyed by
+// the bed layout, as ffmpeg names it or as a WAV channel mask. It is the ITU
+// matrix (centre and surrounds at -3 dB, LFE dropped) without ffmpeg's
+// normalisation, which takes about 8 dB off the whole mix. Jellyfin folds 7.0
+// and 7.1 to 5.0 and 5.1 first (each surround pair at -3 dB); that fold is
+// multiplied in here. Side and back surrounds of a 5.x bed mix alike.
+const AC4_FRONT = 'FL=FL+0.707*FC|FR=FR+0.707*FC';
+const ac4 = (left: string, right: string) =>
+  `pan=stereo|FL=FL+0.707*FC+${left}|FR=FR+0.707*FC+${right}`;
+const AC4_5 = ac4('0.707*BL', '0.707*BR');
+const AC4_5_SIDE = ac4('0.707*SL', '0.707*SR');
+const AC4_7 = ac4('0.5*BL+0.5*SL', '0.5*BR+0.5*SR');
+const AC4_DOWNMIXES: Record<string, string> = {
+  '3.0': `pan=stereo|${AC4_FRONT}`,
+  '0x7': `pan=stereo|${AC4_FRONT}`,
+  '5.0': AC4_5,
+  '0x37': AC4_5,
+  '5.1': AC4_5,
+  '0x3f': AC4_5,
+  '5.0(side)': AC4_5_SIDE,
+  '0x607': AC4_5_SIDE,
+  '5.1(side)': AC4_5_SIDE,
+  '0x60f': AC4_5_SIDE,
+  '7.0': AC4_7,
+  '0x637': AC4_7,
+  '7.1': AC4_7,
+  '0x63f': AC4_7,
+};
+
+/**
+ * The filter that folds a decoded bed to stereo. A layout outside the AC-4
+ * table takes ffmpeg's default downmix, as Jellyfin does.
+ */
+export function stereoDownmix(layout: string): string {
+  return AC4_DOWNMIXES[layout] ?? 'aformat=channel_layouts=stereo';
+}
+
 export function aacFold(track: MediaTrack): AacFold | undefined {
   return AAC_FOLDS[Math.round(track.channels ?? 2)];
 }
 
+/** Channels of the bed a track is decoded into before any stereo downmix. */
 export function aacChannels(track: MediaTrack): number {
   const channels = Math.max(1, Math.round(track.channels ?? 2));
 
   return AAC_FOLDS[channels]?.channels ?? channels;
 }
 
+// Fork: surround is served as stereo. Browsers and Cast, the remux's only
+// clients, mostly play to headphones or laptop and phone speakers, and a
+// device that reports more outputs than it has can drop the centre channel,
+// where the dialogue is. The apps play the original file with its surround.
+const SERVED_CHANNELS = 2;
+
+/** Channels of the AAC served for a track. */
+export function servedChannels(track: MediaTrack): number {
+  return Math.min(SERVED_CHANNELS, aacChannels(track));
+}
+
 /** Whether the track is served as a copy of its source audio. */
 export function isCopiedAudio(track: MediaTrack): boolean {
+  const copyable =
+    PLAYABLE_AUDIO.test(track.codecId) || COPIED_AUDIO.test(track.codecId);
+
   return (
     track.kind === 'audio' &&
-    (PLAYABLE_AUDIO.test(track.codecId) || COPIED_AUDIO.test(track.codecId))
+    copyable &&
+    (track.channels ?? 2) <= SERVED_CHANNELS
   );
 }
 

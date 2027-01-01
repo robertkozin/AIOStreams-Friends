@@ -5,14 +5,19 @@ import {
   codecString,
   dolbyVisionMode,
   getRenditions,
+  stereoDownmix,
   supplementalCodecString,
   type VideoRendition,
 } from '../src/media/codecs.js';
 import { index, track } from './helpers.js';
 
 const video = track({ number: 1 });
-const audio = (number: number, codecId: string, language = 'eng') =>
-  track({ number, kind: 'audio', codecId, language, channels: 6 });
+const audio = (
+  number: number,
+  codecId: string,
+  language = 'eng',
+  channels = 2,
+) => track({ number, kind: 'audio', codecId, language, channels });
 
 describe('getRenditions', () => {
   test('keeps every audio language', () => {
@@ -22,7 +27,7 @@ describe('getRenditions', () => {
     expect(renditions.map((r) => r.track.language)).toEqual(['eng', 'rus']);
   });
 
-  test('copies AAC, MP3, Opus and FLAC, and transcodes the rest', () => {
+  test('copies stereo AAC, MP3, Opus and FLAC, and transcodes the rest', () => {
     const renditions = getRenditions(
       index([
         video,
@@ -35,6 +40,9 @@ describe('getRenditions', () => {
         audio(8, 'A_EAC3'),
         audio(9, 'A_DTS'),
         audio(10, 'A_TRUEHD'),
+        audio(11, 'A_AAC/MPEG4/LC', 'eng', 6),
+        audio(12, 'A_OPUS', 'eng', 6),
+        audio(13, 'A_FLAC', 'eng', 6),
       ]),
     ).audio;
     expect(renditions.map((r) => [r.track.codecId, r.transcode])).toEqual([
@@ -47,6 +55,9 @@ describe('getRenditions', () => {
       ['A_EAC3', true],
       ['A_DTS', true],
       ['A_TRUEHD', true],
+      ['A_AAC/MPEG4/LC', true],
+      ['A_OPUS', true],
+      ['A_FLAC', true],
     ]);
   });
 
@@ -132,5 +143,24 @@ describe('Dolby Vision', () => {
       track: track({ dolbyVision: { profile: 5, level: 6, compatibility: 0 } }),
     };
     expect(dolbyVisionMode(avc)).toBeUndefined();
+  });
+});
+
+describe('stereoDownmix', () => {
+  test('takes the AC-4 mix for a layout in its table, by name or mask', () => {
+    const fiveOne =
+      'pan=stereo|FL=FL+0.707*FC+0.707*BL|FR=FR+0.707*FC+0.707*BR';
+    expect(stereoDownmix('5.1')).toBe(fiveOne);
+    expect(stereoDownmix('0x3f')).toBe(fiveOne);
+    expect(stereoDownmix('0x60f')).toBe(
+      'pan=stereo|FL=FL+0.707*FC+0.707*SL|FR=FR+0.707*FC+0.707*SR',
+    );
+    expect(stereoDownmix('7.1')).toBe(
+      'pan=stereo|FL=FL+0.707*FC+0.5*BL+0.5*SL|FR=FR+0.707*FC+0.5*BR+0.5*SR',
+    );
+  });
+
+  test("falls back to ffmpeg's downmix for any other layout", () => {
+    expect(stereoDownmix('0x33')).toBe('aformat=channel_layouts=stereo');
   });
 });

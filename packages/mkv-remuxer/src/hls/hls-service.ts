@@ -166,7 +166,7 @@ const MIB = 1024 * 1024;
 // Bump when the renditions or playlists made from the same index change. A
 // cache written under another version is cleared on start, since its master
 // playlists are served without reading the index again.
-const CACHE_VERSION = 5;
+const CACHE_VERSION = 6;
 
 const ID = /^[A-Za-z0-9_-]{1,128}$/u;
 
