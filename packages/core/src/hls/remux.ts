@@ -13,6 +13,7 @@ import {
 } from '@aiostreams/mkv-remuxer';
 import { createLogger } from '../logging/logger.js';
 import { withDefaultAudio } from './master.js';
+import { isRemuxableFile, usenetStreamToken } from './input.js';
 import { getCacheFolder } from '../utils/general.js';
 import { openUsenetFile } from '../usenet/integration/stream-session.js';
 import {
@@ -322,4 +323,80 @@ export async function closeHls(): Promise<void> {
   const started = service;
   service = undefined;
   (await started?.catch(() => undefined))?.close();
+}
+
+/**
+ * What the remuxer makes of one usenet stream, for debugging: the file it
+ * names, the service's load, and with `build` the master playlist and the
+ * media playlists it lists (building the index if it isn't cached).
+ */
+export async function inspectHls(
+  urlOrToken: string,
+  opts: { build?: boolean } = {}
+): Promise<Record<string, unknown>> {
+  const token = usenetStreamToken(urlOrToken) ?? urlOrToken;
+  const decoded = decodeUsenetStreamToken(token);
+  if (!decoded) throw new NotFoundError('not a usenet stream URL or token');
+  const { sourceId, fileId } = idsOf(decoded);
+  const hls = await hlsService();
+  const result: Record<string, unknown> = {
+    file: {
+      filename: decoded.filename,
+      innerPath: decoded.innerPath,
+      fileIndex: decoded.fileIndex,
+      hash: decoded.hash,
+      releaseKey: decoded.releaseKey,
+    },
+    remuxable: isRemuxableFile(decoded.innerPath ?? decoded.filename),
+    sourceId,
+    fileId,
+    hlsPath: `/api/v1/hls/${token}/master.m3u8`,
+    readers: readers.size,
+    status: hls.status(),
+  };
+  if (!opts.build) return result;
+  // Building reads the file as a viewer would. A viewer this opens (it counts
+  // toward the owner's streams) is closed again once the playlists are read.
+  const viewerKey = JSON.stringify([
+    decoded.owner ?? '',
+    usenetTargetKey(decoded.hash, decoded.fileIndex, decoded.innerPath),
+  ]);
+  const hadViewer = viewers.has(viewerKey);
+  try {
+    return await buildInspection(result, token, sourceId, fileId, hls);
+  } finally {
+    const opened = viewers.get(viewerKey);
+    if (!hadViewer && opened) closeViewer(opened);
+  }
+}
+
+async function buildInspection(
+  result: Record<string, unknown>,
+  token: string,
+  sourceId: string,
+  fileId: string,
+  hls: HlsService
+): Promise<Record<string, unknown>> {
+  const started = Date.now();
+  const { file } = await serveHls(token, ['master.m3u8'], {});
+  const master = await readFile(file.path, 'utf8');
+  result.buildMs = Date.now() - started;
+  result.master = master;
+  const playlists: Record<string, string> = {};
+  for (const uri of new Set(
+    [...master.matchAll(/URI="([^"]+\.m3u8)"|^([^#\s][^\s]*\.m3u8)$/gm)].map(
+      (m) => m[1] ?? m[2]
+    )
+  )) {
+    try {
+      const served = await hls.resolve(sourceId, fileId, uri.split('/'));
+      const text = await readFile(served.path, 'utf8');
+      // The segment list is long and regular: its head says enough.
+      playlists[uri] = text.split('\n').slice(0, 14).join('\n');
+    } catch (err) {
+      playlists[uri] = `error: ${err instanceof Error ? err.message : err}`;
+    }
+  }
+  result.mediaPlaylists = playlists;
+  return result;
 }

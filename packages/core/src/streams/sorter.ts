@@ -143,6 +143,37 @@ class StreamSorter {
     return [...pinnedToTopStreams, ...sortedStreams, ...pinnedToBottomStreams];
   }
 
+  /** The criteria that placed one stream, and its key for each (debugging). */
+  public explainSortKey(
+    stream: ParsedStream,
+    context: StreamContext
+  ): { criterion: string; value: unknown }[] {
+    const type = context.isAnime ? 'anime' : context.type;
+    const sc = this.userData.sortCriteria;
+    const [p, c, u] =
+      type === 'movie'
+        ? [sc?.movies, sc?.cachedMovies, sc?.uncachedMovies]
+        : type === 'series'
+          ? [sc?.series, sc?.cachedSeries, sc?.uncachedSeries]
+          : type === 'anime'
+            ? [sc?.anime, sc?.cachedAnime, sc?.uncachedAnime]
+            : [];
+    const primary = p?.length ? p : sc.global;
+    const cached = c?.length ? c : sc.cached;
+    const uncached = u?.length ? u : sc.uncached;
+    const criteria =
+      cached?.length && uncached?.length && primary[0]?.key === 'cached'
+        ? stream.service?.cached === false
+          ? uncached
+          : cached
+        : primary;
+    const key = this.dynamicSortKey(stream, criteria, type);
+    return criteria.map((cr, i) => ({
+      criterion: `${cr.key} ${cr.direction}`,
+      value: key[i],
+    }));
+  }
+
   private dynamicSortKey(
     stream: ParsedStream,
     sortCriteria: SortCriterion[],

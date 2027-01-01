@@ -18,6 +18,7 @@ import { isExternalDebridFailover } from '../main/play-chain.js';
 import { PLAYBACK_PATH_PREFIX } from '../debrid/utils.js';
 import { arrayMerge } from '../parser/merge.js';
 import { stripRepostSuffixes } from '../parser/title.js';
+import { traceDuplicates } from '../debug/pipeline-trace.js';
 
 type MergeOptions = NonNullable<NonNullable<UserData['deduplicator']>['merge']>;
 type FailoverVariant = NonNullable<ParsedStream['failoverVariants']>[number];
@@ -419,7 +420,10 @@ class StreamDeduplicator {
         const removed = [...beaten.get(winner)!, ...displaced].filter(
           (s) => !processedStreams.has(s)
         );
-        if (removed.length) addDuplicates(winner, removed);
+        if (removed.length) {
+          addDuplicates(winner, removed);
+          traceDuplicates(winner, removed);
+        }
       }
     }
 

@@ -56,3 +56,8 @@ export function remuxableUsenetToken(url: string): string | undefined {
     ? token
     : undefined;
 }
+
+/** Whether the remuxer reads a file of this name. */
+export function isRemuxableFile(name: string): boolean {
+  return REMUXABLE.test(name);
+}

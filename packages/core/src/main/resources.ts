@@ -53,6 +53,7 @@ import {
   type AnalyticsServiceBreakdown,
 } from '../analytics/index.js';
 import type { AddonDispositionMap } from '../streams/fetcher.js';
+import { traceFetched, traceStage } from '../debug/pipeline-trace.js';
 
 const logger = createLogger('core');
 
@@ -331,7 +332,13 @@ export async function processStreams(
     ctx.addons
   );
   serviceWrapMs = Date.now() - serviceWrapStart;
-  processedStreams = resolvedResults.streams;
+  traceFetched(resolvedResults.streams);
+  processedStreams = traceStage(
+    'serviceWrap',
+    processedStreams,
+    resolvedResults.streams,
+    'replaced by service wrapping'
+  );
   errors.push(...resolvedResults.errors);
   if (resolvedResults.serviceTimings) {
     serviceWrapTimings = resolvedResults.serviceTimings;
@@ -342,7 +349,11 @@ export async function processStreams(
       processedStreams.filter((s) => !preServiceWrapIds.has(s.id))
     );
     const filterStart = Date.now();
-    processedStreams = await ctx.filterer.filter(processedStreams, context);
+    processedStreams = traceStage(
+      'filter',
+      processedStreams,
+      await ctx.filterer.filter(processedStreams, context)
+    );
     filterMs = Date.now() - filterStart;
   }
 
@@ -350,11 +361,19 @@ export async function processStreams(
   // covers streams that appeared after it (meta requests and service
   // wrapping), and runs before dedup for the same failover-variant reason.
   if (isMeta || resolvedResults.hasNewStreams) {
-    processedStreams = await ctx.filterer.filterBlocklisted(processedStreams);
+    processedStreams = traceStage(
+      'blocklist',
+      processedStreams,
+      await ctx.filterer.filterBlocklisted(processedStreams)
+    );
   }
 
   const dedupStart = Date.now();
-  processedStreams = await ctx.deduplicator.deduplicate(processedStreams);
+  processedStreams = traceStage(
+    'dedup',
+    processedStreams,
+    await ctx.deduplicator.deduplicate(processedStreams)
+  );
   deduplicationMs = Date.now() - dedupStart;
 
   if (isMeta || resolvedResults.hasNewStreams) {
@@ -403,9 +422,11 @@ export async function processStreams(
   }
 
   const selStart = Date.now();
-  finalStreams = await ctx.filterer.applyStreamExpressionFilters(
+  finalStreams = traceStage(
+    'streamExpressions',
     finalStreams,
-    context
+    await ctx.filterer.applyStreamExpressionFilters(finalStreams, context),
+    'no required stream expression selected it, or an included one no longer does'
   );
   selMs = Date.now() - selStart;
 
@@ -439,7 +460,12 @@ export async function processStreams(
   }
 
   const limitStart = Date.now();
-  finalStreams = await ctx.limiter.limit(finalStreams);
+  finalStreams = traceStage(
+    'limit',
+    finalStreams,
+    await ctx.limiter.limit(finalStreams),
+    'over a result limit'
+  );
   limitMs = Date.now() - limitStart;
 
   if (!failoverOpts?.position || failoverOpts.position === 'last') {

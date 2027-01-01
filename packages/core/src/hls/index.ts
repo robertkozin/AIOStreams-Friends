@@ -1,6 +1,7 @@
 export {
   closeHls,
   HlsRefusedError,
+  inspectHls,
   serveHls,
   type HlsResponse,
 } from './remux.js';

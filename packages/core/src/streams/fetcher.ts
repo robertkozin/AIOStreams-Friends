@@ -15,6 +15,7 @@ import StreamFilter from './filterer.js';
 import StreamPrecompute from './precomputer.js';
 import StreamDeduplicator from './deduplicator.js';
 import { StreamContext } from './context.js';
+import { traceFetched, traceStage } from '../debug/pipeline-trace.js';
 import {
   classifyAddonError,
   type AnalyticsDisposition,
@@ -156,6 +157,7 @@ class StreamFetcher {
         const usableStreams = streams.filter(
           (s) => s.type !== constants.ERROR_STREAM_TYPE
         );
+        traceFetched(usableStreams);
         const latencyMs = Date.now() - start;
         const status: AnalyticsStatus =
           errorStreams.length > 0 && usableStreams.length === 0
@@ -269,10 +271,20 @@ class StreamFetcher {
 
       // Blocklist runs before dedup so a flagged candidate never survives
       // as a failover variant harvested from discarded duplicates.
-      const filteredStreams = await this.deduplicate.deduplicate(
-        await this.filter.filterBlocklisted(
-          await this.filter.filter(groupStreams, context)
-        )
+      const filtered = traceStage(
+        'filter',
+        groupStreams,
+        await this.filter.filter(groupStreams, context)
+      );
+      const unblocked = traceStage(
+        'blocklist',
+        filtered,
+        await this.filter.filterBlocklisted(filtered)
+      );
+      const filteredStreams = traceStage(
+        'dedup',
+        unblocked,
+        await this.deduplicate.deduplicate(unblocked)
       );
 
       // Run preferred matching AFTER filter

@@ -115,6 +115,11 @@ A fork that regularly merges upstream AIOStreams. Kept in this one section so me
 - One variant, one audio group: mono and stereo AAC, MP3, Opus and FLAC are copied; everything else (AC-3, E-AC-3, DTS, TrueHD, any surround) is transcoded to stereo AAC with Jellyfin's AC-4 downmix (the ITU matrix, not normalised), since a browser playing 5.1 to a device that claims more speakers than it has can lose the dialogue. Per-client audio passthrough was tried and removed as not worth the negotiation it needs. Dolby Vision profiles 5 and 8 are described in the playlist (`dvh1` / `SUPPLEMENTAL-CODECS`), and every audio language is kept.
 - Bump `CACHE_VERSION` in `mkv-remuxer/src/hls/hls-service.ts` when renditions or playlists change (it clears cached masters on start), and `MEDIA_INDEX_VERSION` in `media/media-index.ts` when the index's fields change.
 
+### MCP endpoint (debugging agents)
+
+- `/mcp` (`packages/server/src/mcp/`, fork-owned) is a stateless Streamable HTTP MCP server, off unless `MCP_TOKEN` is set (bearer auth). `MCP_CONFIG_UUID` / `MCP_CONFIG_PASSWORD` name the config the tools default to; `MCP_READ_ONLY=true` leaves out the tools that change things. They're read from `process.env`, not upstream's config schema.
+- `streams_explain` and the tools built on it record each stream's fate through `packages/core/src/debug/pipeline-trace.ts`: an AsyncLocalStorage trace fed by one-line `trace*` hooks in the fetcher, filterer, deduplicator and `processStreams`, which do nothing outside a traced run. When upstream moves or adds a pipeline stage, keep its hook.
+
 ### Local testing
 
 - The Jellyfin web app is at `/jellyfin/<uuid>/<encrypted password>/web/`; sign in with the config UUID as user name and the config password as PIN. Routes are hash routes: `/web/#/play/<itemId>?source=<mediaSourceId>`.

@@ -28,6 +28,7 @@ import {
 } from '../parser/utils.js';
 import { normaliseCountryCode } from '../utils/countries.js';
 import { partial_ratio } from 'fuzzball';
+import { traceReason } from '../debug/pipeline-trace.js';
 import { formatBitrate, formatBytes } from '../formatters/utils.js';
 import { iso6391ToLanguage, languageToCode } from '../utils/languages.js';
 import { ReleaseDate } from '../metadata/tmdb.js';
@@ -165,6 +166,8 @@ class StreamFilterer {
   /** Ids of streams that survived filter() only through an included stream
    *  expression, pending re-evaluation on the aggregated set. */
   private expressionRescuedIds = new Set<string>();
+  /** The last removal reason recorded, for the pipeline trace. */
+  private lastRemoval?: { reason: string; detail?: string };
   /** filter() runs many times per request; the title caches key on identity. */
   private requestedTitleStrings = new WeakMap<ExtendedMetadata, string[]>();
 
@@ -256,6 +259,7 @@ class StreamFilterer {
     reason: keyof FilterStatistics['removed'],
     detail?: string
   ) {
+    this.lastRemoval = { reason, detail };
     if (this.suppressStatistics) return;
     this.filterStatistics.removed[reason].total++;
     if (detail) {
@@ -284,9 +288,10 @@ class StreamFilterer {
   public async filterBlocklisted(
     streams: ParsedStream[]
   ): Promise<ParsedStream[]> {
-    return applyReleaseBlocklist(streams, (_stream, verdict) =>
-      this.incrementRemovalReason('blocklisted', verdict.verdict ?? 'flagged')
-    );
+    return applyReleaseBlocklist(streams, (stream, verdict) => {
+      traceReason(stream, 'blocklisted', verdict.verdict ?? 'flagged');
+      this.incrementRemovalReason('blocklisted', verdict.verdict ?? 'flagged');
+    });
   }
 
   public getFilterTimings(): FilterTimings {
@@ -2529,7 +2534,14 @@ class StreamFilterer {
     const filteredStreams: ParsedStream[] = [];
     for (const stream of filterableStreams) {
       if (turnSpent()) await nextTurn();
+      this.lastRemoval = undefined;
       if (shouldKeepStream(stream)) filteredStreams.push(stream);
+      else {
+        // Set by shouldKeepStream, which TypeScript can't see.
+        const removal = this.lastRemoval as
+          { reason: string; detail?: string } | undefined;
+        if (removal) traceReason(stream, removal.reason, removal.detail);
+      }
     }
     filterPassMs = Date.now() - filterPassStart;
 
@@ -2724,6 +2736,7 @@ class StreamFilterer {
               !streamsToRemove.has(stream.id)
             ) {
               streamsToRemove.add(stream.id);
+              traceReason(stream, 'excludedStreamExpression', expression);
               newlyRemoved++;
             }
           });

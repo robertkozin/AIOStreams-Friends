@@ -97,6 +97,7 @@ import { createResponse } from './utils/responses.js';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
+import mcpRouter from './mcp/index.js';
 const app: Express = express();
 app.set('trust proxy', (addr: string) => isTrustedIp(addr));
 const logger = createLogger('server');
@@ -178,6 +179,8 @@ apiRouter.use((req, res) => {
 });
 
 app.use(`/api/v${constants.API_VERSION}`, apiRouter);
+// Fork: MCP endpoint for debugging agents (off unless MCP_TOKEN is set).
+app.use('/mcp', mcpRouter);
 
 // Stremio Routes
 const stremioRouter = express.Router({ mergeParams: true });
