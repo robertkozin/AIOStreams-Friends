@@ -35,14 +35,26 @@ const logger = createLogger('hls');
 const FFMPEG_PATH = 'ffmpeg';
 /** Apple's recommendation; shorter starts and seeks faster but runs ffmpeg more. */
 const SEGMENT_SECONDS = 6;
-const SEGMENT_CACHE_BYTES = 10 * 1000 ** 3;
+/**
+ * Rendered segments, so a seek back or a rewatch skips the remux and the
+ * audio transcode.
+ */
+const SEGMENT_CACHE_BYTES = 100 * 1000 ** 3;
 const METADATA_CACHE_BYTES = 500 * 1000 ** 2;
 /**
  * How long a segment rendered ahead may stay unfinished before it is given
  * up, unless a player asks for it. The library's 5 s (raised to a segment
  * plus one) leaves a slow read or a queued job little room.
  */
-const KEEP_WARM_SECONDS = 15;
+const KEEP_WARM_SECONDS = 20;
+/**
+ * Segments rendered past each one a player asks for (24 s at 6 s each), so a
+ * slow usenet read or a queued transcode is absorbed before the player gets
+ * there. The library's 2 leaves 12 s.
+ */
+const WARM_SEGMENTS = 4;
+/** Titles whose opening segments are rendered at once; the library's is 4. */
+const WARM_CONCURRENCY = 8;
 /** A viewer that asks for nothing this long has stopped, or paused. */
 const VIEWER_IDLE_MS = 60_000;
 /** Files asked for within this long are in use, and their indexes stay. */
@@ -243,6 +255,8 @@ function hlsService(): Promise<HlsService> {
       ffmpegPath: FFMPEG_PATH,
       segmentDuration: SEGMENT_SECONDS,
       keepWarmS: KEEP_WARM_SECONDS,
+      warmSegments: WARM_SEGMENTS,
+      warmConcurrency: WARM_CONCURRENCY,
       segmentCacheBytes: SEGMENT_CACHE_BYTES,
       metadataCacheBytes: METADATA_CACHE_BYTES,
       logger: remuxLogger,
